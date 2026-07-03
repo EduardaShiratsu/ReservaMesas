@@ -133,6 +133,7 @@ body { font-family: 'DM Sans', sans-serif; background: #f0ede8; color: #1a1a1a; 
 .cat-cell-num { font-size: 10px; font-weight: 600; color: #ccc; font-family: 'DM Mono', monospace; }
 .cat-cell.has-cativo .cat-cell-num { color: #c0392b; }
 .cat-cell-name { font-size: 7.5px; color: #c0392b; font-weight: 700; text-align: center; word-break: break-word; line-height: 1.2; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+.cat-cell-tel { font-size: 6.5px; color: #aaa; text-align: center; line-height: 1.2; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .wa-preview { margin-top: 14px; background: #f0faf0; border: 1px solid #c3e6c3; border-radius: 10px; padding: 10px 12px; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; color: #1a1a1a; display: none; word-break: break-word; }
 .wa-preview.visible { display: block; }
@@ -385,6 +386,7 @@ body.print-with-names .cell.reserved .cell-name { color: #1a4fa0 !important; }
       <button onclick="closeModal()">Fechar</button>
     </div>
     <div class="wa-preview" id="wa-preview"></div>
+    <div id="cat-tel-ref" style="display:none;font-size:10px;color:#888;margin-top:4px;padding:4px 8px;background:#f5f3ee;border-radius:6px">📱 Tel. cativo: <span id="cat-tel-ref-val"></span></div>
     <button class="wa-copy-btn" id="wa-copy-btn" onclick="copyWaMsg()">📋 Copiar mensagem</button>
   </div>
 </div>
@@ -441,6 +443,8 @@ body.print-with-names .cell.reserved .cell-name { color: #1a4fa0 !important; }
     <div class="modal-sub">Defina ou remova o cliente cativo</div>
     <label>Nome do cativo</label>
     <input type="text" id="cat-edit-name" placeholder="Ex: João Silva" onkeydown="if(event.key==='Enter') saveCativo()">
+    <label>Telefone/WhatsApp (opcional)</label>
+    <input type="text" id="cat-edit-tel" placeholder="Ex: (11) 99999-9999" onkeydown="if(event.key==='Enter') saveCativo()">
     <div class="modal-btns">
       <button class="mbtn-ok" onclick="saveCativo()">Salvar</button>
       <button class="mbtn-del" id="cat-edit-del" onclick="removeCativo()" style="display:none">Remover cativo</button>
@@ -498,6 +502,9 @@ let _cativos = {
   tarde: Object.assign({}, CATIVOS.tarde),
   noite: Object.assign({}, CATIVOS.noite)
 };
+
+function catNome(v) { return v && typeof v === 'object' ? (v.nome || '') : (v || ''); }
+function catTel(v)  { return v && typeof v === 'object' ? (v.telefone || '') : ''; }
 
 function isSabado() {
   const d = new Date(document.getElementById('inp-data').value + 'T12:00:00');
@@ -566,7 +573,7 @@ function renderGrid() {
 
     const num = document.createElement('div'); num.className = 'cell-num'; num.textContent = n; cell.appendChild(num);
 
-    const name = (res?.name && res.name !== '__livre__') ? res.name : (cat && !res ? cat : null);
+    const name = (res?.name && res.name !== '__livre__') ? res.name : (cat && !res ? catNome(cat) : null);
     if (name) { const nm = document.createElement('div'); nm.className = 'cell-name'; nm.textContent = name; cell.appendChild(nm); }
     grid.appendChild(cell);
   }
@@ -585,10 +592,10 @@ function openModal(n) {
   const isLocked = !!(resName || cat);
 
   document.getElementById('m-title').textContent = `Mesa ${n}`;
-  document.getElementById('m-sub').textContent = resName ? `Reservado: ${resName}` : (cat ? `Cativo: ${cat}` : 'Livre');
+  document.getElementById('m-sub').textContent = resName ? `Reservado: ${resName}` : (cat ? `Cativo: ${catNome(cat)}` : 'Livre');
   document.getElementById('m-cativo-badge').style.display = cat ? 'inline-flex' : 'none';
   document.getElementById('m-cap').textContent = `${cap} lugares`;
-  document.getElementById('m-name').value = resName || (cat || '');
+  document.getElementById('m-name').value = resName || catNome(cat);
   document.getElementById('m-obs').value = res?.obs || '';
 
   document.getElementById('m-name').readOnly = isLocked;
@@ -629,13 +636,22 @@ function updateWaMsg() {
   const msg = buildWaMsg();
   const preview = document.getElementById('wa-preview');
   const btn = document.getElementById('wa-copy-btn');
+  const telRef = document.getElementById('cat-tel-ref');
   if (msg) {
     preview.textContent = msg;
     preview.classList.add('visible');
     btn.style.display = 'block';
+    const tel = catTel(getCativos()[selN]);
+    if (tel) {
+      document.getElementById('cat-tel-ref-val').textContent = tel;
+      telRef.style.display = 'block';
+    } else {
+      telRef.style.display = 'none';
+    }
   } else {
     preview.classList.remove('visible');
     btn.style.display = 'none';
+    telRef.style.display = 'none';
   }
 }
 
@@ -867,7 +883,9 @@ function renderCatGrid() {
       num.className = 'cat-cell-num'; num.textContent = n;
       cell.appendChild(num);
     } else {
-      const name = cats[n] || '';
+      const val = cats[n];
+      const name = catNome(val);
+      const tel = catTel(val);
       cell.className = name ? 'cat-cell has-cativo' : 'cat-cell';
       cell.onclick = () => openCatEdit(n);
       const num = document.createElement('div');
@@ -877,6 +895,11 @@ function renderCatGrid() {
         const nm = document.createElement('div');
         nm.className = 'cat-cell-name'; nm.textContent = name;
         cell.appendChild(nm);
+        if (tel) {
+          const ph = document.createElement('div');
+          ph.className = 'cat-cell-tel'; ph.textContent = tel;
+          cell.appendChild(ph);
+        }
       }
     }
     grid.appendChild(cell);
@@ -885,9 +908,12 @@ function renderCatGrid() {
 
 function openCatEdit(n) {
   selCatN = n;
-  const name = (_cativos[catTurno] || {})[n] || '';
+  const val = (_cativos[catTurno] || {})[n] || '';
+  const name = catNome(val);
+  const tel = catTel(val);
   document.getElementById('cat-edit-title').textContent = `Mesa ${n} — ${catTurno === 'tarde' ? 'Tarde' : 'Noite'}`;
   document.getElementById('cat-edit-name').value = name;
+  document.getElementById('cat-edit-tel').value = tel;
   document.getElementById('cat-edit-del').style.display = name ? 'block' : 'none';
   document.getElementById('cat-edit-overlay').classList.add('open');
   setTimeout(() => document.getElementById('cat-edit-name').focus(), 80);
@@ -900,7 +926,9 @@ function closeCatEdit() {
 async function saveCativo() {
   const name = document.getElementById('cat-edit-name').value.trim();
   if (!name) return;
-  await _db.ref(`cativos/${catTurno}/${selCatN}`).set(name);
+  const tel = document.getElementById('cat-edit-tel').value.trim();
+  const val = tel ? { nome: name, telefone: tel } : name;
+  await _db.ref(`cativos/${catTurno}/${selCatN}`).set(val);
   closeCatEdit();
 }
 
@@ -1008,7 +1036,7 @@ function renderMap() {
     num.textContent = n; g.appendChild(num);
 
     // Nome
-    const nome = (!isLivre) ? res.name : (cat ? cat : null);
+    const nome = (!isLivre) ? res.name : (cat ? catNome(cat) : null);
     if (nome) {
       const nt = document.createElementNS('http://www.w3.org/2000/svg','text');
       nt.setAttribute('x', x+20); nt.setAttribute('y', y+62); nt.setAttribute('text-anchor','middle');
