@@ -369,7 +369,14 @@ body.print-with-names .cell.reserved .cell-name { color: #1a4fa0 !important; }
   <div class="modal">
     <h2 id="m-title">Mesa 01</h2>
     <div class="modal-sub" id="m-sub"></div>
-    <div class="cativo-badge" id="m-cativo-badge" style="display:none">⭐ Cliente Cativo<span id="m-cativo-tel" style="display:none;margin-left:8px;font-weight:400;opacity:0.85"> · 📱 <span id="m-cativo-tel-val"></span></span></div>
+    <div class="cativo-badge" id="m-cativo-badge" style="display:none">⭐ Cliente Cativo</div>
+    <div id="m-cativo-tel-section" style="display:none;margin-bottom:12px">
+      <label>Telefone do cativo</label>
+      <div style="display:flex;gap:6px">
+        <input type="text" id="m-cativo-tel-input" placeholder="Ex: (11) 99999-9999" style="flex:1;margin-bottom:0" onkeydown="if(event.key==='Enter') saveCativoTel()">
+        <button class="btn" onclick="saveCativoTel()" style="flex-shrink:0;padding:8px 11px;font-size:12px">Salvar</button>
+      </div>
+    </div>
     <label>Capacidade</label>
     <div class="cap-badge">
       <div class="cdots" id="m-dots"></div>
@@ -593,9 +600,8 @@ function openModal(n) {
   document.getElementById('m-title').textContent = `Mesa ${n}`;
   document.getElementById('m-sub').textContent = resName ? `Reservado: ${resName}` : (cat ? `Cativo: ${catNome(cat)}` : 'Livre');
   document.getElementById('m-cativo-badge').style.display = cat ? 'inline-flex' : 'none';
-  const tel = catTel(cat);
-  document.getElementById('m-cativo-tel-val').textContent = tel;
-  document.getElementById('m-cativo-tel').style.display = tel ? 'inline' : 'none';
+  document.getElementById('m-cativo-tel-section').style.display = cat ? 'block' : 'none';
+  document.getElementById('m-cativo-tel-input').value = catTel(cat);
   document.getElementById('m-cap').textContent = `${cap} lugares`;
   document.getElementById('m-name').value = resName || catNome(cat);
   document.getElementById('m-obs').value = res?.obs || '';
@@ -930,6 +936,16 @@ async function removeCativo() {
   // .remove() apagaria o nó completamente, impedindo distinguir "nunca definido" de "removido".
   await _db.ref(`cativos/${catTurno}/${selCatN}`).set('');
   closeCatEdit();
+}
+
+async function saveCativoTel() {
+  const cat = getCativos()[selN];
+  const name = catNome(cat);
+  if (!name) return;
+  const tel = document.getElementById('m-cativo-tel-input').value.trim();
+  const val = tel ? { nome: name, telefone: tel } : name;
+  await _db.ref(`cativos/${turno}/${selN}`).set(val);
+  showToast('Telefone salvo! 📱');
 }
 
 // FUNÇÕES DE IMPRESSÃO CORRIGIDAS
