@@ -369,7 +369,7 @@ body.print-with-names .cell.reserved .cell-name { color: #1a4fa0 !important; }
   <div class="modal">
     <h2 id="m-title">Mesa 01</h2>
     <div class="modal-sub" id="m-sub"></div>
-    <div class="cativo-badge" id="m-cativo-badge" style="display:none">⭐ Cliente Cativo</div>
+    <div class="cativo-badge" id="m-cativo-badge" style="display:none">⭐ Cliente Cativo<span id="m-cativo-tel" style="display:none;margin-left:8px;font-weight:400;opacity:0.85"> · 📱 <span id="m-cativo-tel-val"></span></span></div>
     <label>Capacidade</label>
     <div class="cap-badge">
       <div class="cdots" id="m-dots"></div>
@@ -386,7 +386,6 @@ body.print-with-names .cell.reserved .cell-name { color: #1a4fa0 !important; }
       <button onclick="closeModal()">Fechar</button>
     </div>
     <div class="wa-preview" id="wa-preview"></div>
-    <div id="cat-tel-ref" style="display:none;font-size:10px;color:#888;margin-top:4px;padding:4px 8px;background:#f5f3ee;border-radius:6px">📱 Tel. cativo: <span id="cat-tel-ref-val"></span></div>
     <button class="wa-copy-btn" id="wa-copy-btn" onclick="copyWaMsg()">📋 Copiar mensagem</button>
   </div>
 </div>
@@ -594,6 +593,9 @@ function openModal(n) {
   document.getElementById('m-title').textContent = `Mesa ${n}`;
   document.getElementById('m-sub').textContent = resName ? `Reservado: ${resName}` : (cat ? `Cativo: ${catNome(cat)}` : 'Livre');
   document.getElementById('m-cativo-badge').style.display = cat ? 'inline-flex' : 'none';
+  const tel = catTel(cat);
+  document.getElementById('m-cativo-tel-val').textContent = tel;
+  document.getElementById('m-cativo-tel').style.display = tel ? 'inline' : 'none';
   document.getElementById('m-cap').textContent = `${cap} lugares`;
   document.getElementById('m-name').value = resName || catNome(cat);
   document.getElementById('m-obs').value = res?.obs || '';
@@ -636,22 +638,13 @@ function updateWaMsg() {
   const msg = buildWaMsg();
   const preview = document.getElementById('wa-preview');
   const btn = document.getElementById('wa-copy-btn');
-  const telRef = document.getElementById('cat-tel-ref');
   if (msg) {
     preview.textContent = msg;
     preview.classList.add('visible');
     btn.style.display = 'block';
-    const tel = catTel(getCativos()[selN]);
-    if (tel) {
-      document.getElementById('cat-tel-ref-val').textContent = tel;
-      telRef.style.display = 'block';
-    } else {
-      telRef.style.display = 'none';
-    }
   } else {
     preview.classList.remove('visible');
     btn.style.display = 'none';
-    telRef.style.display = 'none';
   }
 }
 
