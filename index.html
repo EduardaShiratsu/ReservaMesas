@@ -517,6 +517,21 @@ function isSabado() {
   return d.getDay() === 6;
 }
 
+// Programação fixa de horários por dia da semana (getDay(): 0=domingo ... 6=sábado)
+const HORARIOS_POR_DIA = {
+  1: '20h às 1h30',  // segunda-feira
+  3: '21h às 2h',    // quarta-feira
+  5: '21h às 2h',    // sexta-feira
+  0: '18h às 23h'    // domingo
+};
+
+function getHorario(dataVal, turno) {
+  if (!dataVal) return '—';
+  const dia = new Date(dataVal + 'T12:00:00').getDay();
+  if (dia === 6) return turno === 'tarde' ? '15h às 20h' : '22h às 4h'; // sábado tarde/noite
+  return HORARIOS_POR_DIA[dia] || '—';
+}
+
 function getCativos() { return isSabado() ? (_cativos[turno] || {}) : {}; }
 function fbKey()  { return `reservas/${document.getElementById('inp-data').value||'sem-data'}/${turno}`; }
 function metaKey(){ return `meta/${document.getElementById('inp-data').value||'sem-data'}/${turno}`; }
@@ -635,7 +650,7 @@ function buildWaMsg() {
   const dataFmt = dataVal
     ? new Date(dataVal + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
     : '—';
-  const horario = turno === 'tarde' ? '15h às 20h' : '22h às 4h';
+  const horario = getHorario(dataVal, turno);
   const banda = document.getElementById('inp-banda').value.trim() || '—';
   return `Sua reserva está confirmada! ✨\n\n📋 Mesa: ${selN}\n👤 Nome: ${name}\n📅 Data: ${dataFmt}\n🕒 Horário: ${horario}\n🎶 Banda: ${banda}\n\n📍 Zais — Rua Domingos de Moraes, 1630\nVila Mariana, São Paulo\nValet na porta\n\nTe esperamos na pista! 🕺💃`;
 }
