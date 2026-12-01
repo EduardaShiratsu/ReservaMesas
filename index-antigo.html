@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reserva de Mesas</title>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+  firebase.initializeApp({
+    apiKey: "AIzaSyA_Vfef4Z8JXDEj970Q4JjNadapNk67uLk",
+    authDomain: "reserva-mesas-e6b98.firebaseapp.com",
+    databaseURL: "https://reserva-mesas-e6b98-default-rtdb.firebaseio.com",
+    projectId: "reserva-mesas-e6b98",
+    storageBucket: "reserva-mesas-e6b98.firebasestorage.app",
+    messagingSenderId: "662638990559",
+    appId: "1:662638990559:web:6fe500487520d1f4a8856a"
+  });
+  const _db = firebase.database();
+  const _refs = {};
+  window._fb = {
+    set:    (path, val) => _db.ref(path).set(val),
+    remove: (path)      => _db.ref(path).remove(),
+    listen: (path, cb)  => {
+      if (_refs[path]) _refs[path].off();
+      _refs[path] = _db.ref(path);
+      _refs[path].on('value', snap => cb(snap.val()));
+    }
+  };
+</script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono&display=swap');
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: #f0ede8; color: #1a1a1a; padding: 20px; -webkit-overflow-scrolling: touch; }
+
+.screen-wrap { max-width: 1100px; margin: 0 auto; background: #fff; border-radius: 14px; border: 1px solid #e0ddd6; overflow: hidden; }
+
+.header { padding: 14px 20px 12px; border-bottom: 1px solid #e0ddd6; display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+.header-title { flex: 1; min-width: 160px; }
+.header-title h1 { font-size: 17px; font-weight: 600; }
+.header-title .sub { font-size: 12px; color: #999; margin-top: 2px; }
+.header-controls { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+
+.fg label { display: block; font-size: 10px; color: #aaa; margin-bottom: 3px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; }
+.fg input[type="date"], .fg input[type="text"] { font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 6px 10px; border: 1px solid #e0ddd6; border-radius: 8px; background: #faf9f7; color: #1a1a1a; outline: none; }
+.fg input[type="date"] { width: 142px; }
+.fg input[type="text"] { width: 140px; }
+
+.turno-toggle { display: flex; gap: 5px; }
+.turno-btn { padding: 6px 13px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid #e0ddd6; background: #faf9f7; color: #888; transition: all 0.15s; }
+.turno-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+.toolbar { padding: 7px 20px; border-bottom: 1px solid #e0ddd6; display: flex; justify-content: space-between; align-items: center; background: #faf9f7; flex-wrap: wrap; gap: 6px; }
+.stats { font-size: 11px; color: #999; }
+.stats b { color: #1a1a1a; font-weight: 600; }
+.sync-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #aaa; padding: 3px 9px; border-radius: 20px; border: 1px solid #e8e5e0; background: #fff; }
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; background: #ccc; transition: background 0.3s; }
+.sync-dot.ok { background: #52c41a; }
+.sync-dot.saving { background: #faad14; animation: blink .8s infinite; }
+.sync-dot.error { background: #ff4d4f; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+.toolbar-right { display: flex; gap: 6px; align-items: center; }
+.btn { font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; padding: 5px 13px; border-radius: 8px; cursor: pointer; border: 1px solid #e0ddd6; background: #fff; color: #1a1a1a; transition: all .15s; }
+.btn:hover { background: #f5f3ee; }
+.btn-dark { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+.btn-dark:hover { background: #333; }
+
+.grid { display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 80px); grid-auto-flow: column; gap: 4px; padding: 10px; }
+
+.cell { border: 1px solid #e8e5e0; border-radius: 7px; aspect-ratio: unset; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; padding: 3px; gap: 2px; user-select: none; overflow: hidden; transition: background .12s, border-color .12s; }
+.cell:hover { border-color: #aaa; background: #faf9f7; }
+.cell.reserved { background: #edf4fb; border-color: #5b9fd4; }
+.cell.reserved:hover { background: #dbeaf7; }
+.cell.cativo { background: #fff5f5; border-color: #e88; }
+.cell.cativo:hover { background: #ffe8e8; }
+.cell.blocked { background: #f0f0f0; border-color: #ccc; cursor: not-allowed; opacity: 0.5; }
+
+.cell-num { font-size: 11px; font-weight: 600; color: #ccc; font-family: 'DM Mono', monospace; line-height: 1; }
+.cell.reserved .cell-num { color: #2c6fa8; }
+.cell.cativo .cell-num { color: #c0392b; }
+.cell.blocked .cell-num { color: #999; }
+
+.cell-name { font-size: 9px; color: #1e6fa8; text-align: center; word-break: break-word; line-height: 1.2; font-weight: 600; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cell.cativo .cell-name { color: #c0392b; font-weight: 700; }
+
+.dots-row { display: flex; gap: 2px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: #e0ddd6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cell.reserved .dot { background: #5b9fd4; }
+.cell.cativo .dot { background: #e88; }
+
+.legend { padding: 7px 20px; border-top: 1px solid #e0ddd6; display: flex; gap: 14px; align-items: center; background: #faf9f7; font-size: 11px; color: #999; flex-wrap: wrap; }
+.leg { display: flex; align-items: center; gap: 5px; }
+.leg-box { width: 11px; height: 11px; border-radius: 3px; border: 1px solid; }
+.leg-free { background: #fff; border-color: #e0ddd6; }
+.leg-res  { background: #edf4fb; border-color: #5b9fd4; }
+.leg-cat  { background: #fff5f5; border-color: #e88; }
+.leg-blk  { background: #f0f0f0; border-color: #ccc; }
+.leg-right { margin-left: auto; display: flex; gap: 10px; }
+.leg-di { display: flex; align-items: center; gap: 4px; }
+
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.28); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
+.overlay.open { display: flex; }
+.modal { background: #fff; border: 1px solid #e0ddd6; border-radius: 16px; padding: 22px; width: min(285px, 92vw); box-shadow: 0 10px 40px rgba(0,0,0,.14); }
+.modal h2 { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.modal-sub { font-size: 11px; color: #aaa; margin-bottom: 14px; }
+.modal label { display: block; font-size: 10px; color: #aaa; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
+.modal input[type="text"], .modal input[type="password"] { font-family: 'DM Sans', sans-serif; font-size: 14px; width: 100%; padding: 8px 11px; border: 1px solid #e0ddd6; border-radius: 8px; background: #faf9f7; color: #1a1a1a; outline: none; margin-bottom: 12px; }
+.modal input[type="text"]:focus, .modal input[type="password"]:focus { border-color: #888; background: #fff; }
+.modal input[readonly] { background: #f0ede8; color: #777; cursor: default; }
+.modal input[readonly]:focus { border-color: #e0ddd6; background: #f0ede8; }
+.cap-badge { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 8px; background: #edf4fb; border: 1px solid #b8d8f0; margin-bottom: 14px; }
+.cap-badge .cdots { display: flex; gap: 3px; }
+.cap-badge .cdot { width: 8px; height: 8px; border-radius: 50%; background: #5b9fd4; }
+.cap-badge span { font-size: 12px; color: #2c6fa8; font-weight: 500; }
+.cativo-badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 8px; background: #fff5f5; border: 1px solid #e88; margin-bottom: 12px; font-size: 11px; color: #c0392b; font-weight: 600; }
+.modal-btns { display: flex; gap: 7px; }
+.modal-btns button { flex: 1; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; padding: 9px 4px; border-radius: 10px; cursor: pointer; border: 1px solid #e0ddd6; background: #fff; color: #1a1a1a; transition: all .12s; }
+.modal-btns button:hover { background: #f5f3ee; }
+.mbtn-ok  { background: #1a1a1a !important; color: #fff !important; border-color: #1a1a1a !important; }
+.mbtn-ok:hover { background: #333 !important; }
+.mbtn-del { color: #c0392b !important; border-color: #f5c6c4 !important; }
+.mbtn-del:hover { background: #fdf0ef !important; }
+
+.cat-mgr-modal { background: #fff; border: 1px solid #e0ddd6; border-radius: 16px; padding: 22px; width: min(720px, 95vw); max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.14); }
+.cat-grid { display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 46px); grid-auto-flow: column; gap: 4px; margin: 12px 0; }
+.cat-cell { border: 1px solid #e8e5e0; border-radius: 6px; padding: 4px 3px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; gap: 2px; transition: background .12s; }
+.cat-cell:hover { background: #faf9f7; border-color: #aaa; }
+.cat-cell.has-cativo { background: #fff5f5; border-color: #e88; }
+.cat-cell.has-cativo:hover { background: #ffe8e8; }
+.cat-cell.blocked { background: #f0f0f0; border-color: #ccc; cursor: not-allowed; opacity: 0.5; }
+.cat-cell-num { font-size: 10px; font-weight: 600; color: #ccc; font-family: 'DM Mono', monospace; }
+.cat-cell.has-cativo .cat-cell-num { color: #c0392b; }
+.cat-cell-name { font-size: 7.5px; color: #c0392b; font-weight: 700; text-align: center; word-break: break-word; line-height: 1.2; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+.cat-cell-tel { font-size: 6.5px; color: #aaa; text-align: center; line-height: 1.2; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.wa-preview { margin-top: 14px; background: #f0faf0; border: 1px solid #c3e6c3; border-radius: 10px; padding: 10px 12px; font-size: 11.5px; line-height: 1.65; white-space: pre-wrap; color: #1a1a1a; display: none; word-break: break-word; }
+.wa-preview.visible { display: block; }
+.wa-copy-btn { display: none; margin-top: 7px; width: 100%; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; padding: 7px; border-radius: 8px; cursor: pointer; border: 1px solid #c3e6c3; background: #e8f8e8; color: #2d6a2d; transition: all .12s; }
+.wa-copy-btn:hover { background: #d4f0d4; }
+
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(12px); background: #1a1a1a; color: #fff; font-size: 13px; padding: 9px 18px; border-radius: 100px; z-index: 200; opacity: 0; transition: all .22s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ===================== MOBILE ===================== */
+@media (max-width: 768px) {
+  body { padding: 8px; }
+  .screen-wrap { border-radius: 10px; }
+
+  /* Header compacto — empilhado verticalmente */
+  .header { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 14px 12px; }
+  .header-title h1 { font-size: 18px; }
+  .header-controls { flex-direction: column; align-items: stretch; gap: 12px; width: 100%; }
+  .fg { width: 100%; }
+  .fg input[type="date"], .fg input[type="text"] {
+    width: 100%; font-size: 16px; padding: 11px 12px; min-height: 44px;
+  }
+  .turno-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .turno-btn { text-align: center; padding: 11px; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+
+  /* Toolbar / botões de ação em grid 2x2 */
+  .toolbar { flex-direction: column; align-items: stretch; gap: 10px; padding: 10px 12px; }
+  .stats { text-align: center; font-size: 12px; }
+  .sync-badge { justify-content: center; align-self: center; }
+  .toolbar-right {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%;
+  }
+  .toolbar-right .sync-badge { grid-column: 1 / -1; }
+  .toolbar-right .btn {
+    width: 100%; min-height: 44px; font-size: 13px; padding: 10px 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Cards das mesas — toque adequado, fonte maior, sem corte */
+  /* Mantém a mesma ordem das mesas do desktop (coluna = dezena), com scroll horizontal */
+  .grid {
+    grid-template-columns: repeat(10, minmax(62px, 1fr));
+    grid-template-rows: repeat(10, minmax(62px, auto));
+    grid-auto-flow: column;
+    gap: 6px;
+    padding: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cell {
+    min-width: 62px;
+    min-height: 62px;
+    padding: 6px 4px;
+    gap: 4px;
+    border-radius: 9px;
+  }
+  .cell-num { font-size: 14px; }
+  .cell-name { font-size: 11px; line-height: 1.25; -webkit-line-clamp: 3; line-clamp: 3; }
+  .dot { width: 7px; height: 7px; }
+
+  /* Legenda */
+  .legend { font-size: 10.5px; gap: 8px; padding: 8px 12px; }
+  .leg-right { width: 100%; margin-left: 0; justify-content: space-around; margin-top: 4px; }
+
+  /* Modal de gerenciamento de cativos — mesma ordem, com scroll horizontal */
+  .cat-mgr-modal { padding: 14px; width: 96vw; max-height: 92vh; }
+  .cat-grid {
+    grid-template-columns: repeat(10, minmax(48px, 1fr));
+    grid-template-rows: repeat(10, minmax(48px, auto));
+    grid-auto-flow: column;
+    gap: 5px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cat-cell { min-width: 48px; min-height: 48px; }
+  .cat-cell-name { font-size: 9px; }
+
+  /* Mapa */
+  .map-wrap { padding: 14px; width: 96vw; height: 92vh; }
+  .map-header h2 { font-size: 18px; }
+  .map-close { padding: 8px 16px; font-size: 14px; }
+}
+
+@media (max-width: 420px) {
+  .header-title h1 { font-size: 16px; }
+}
+
+@media print {
+  @page { size: A4 landscape; margin: 5mm; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { height: 100%; }
+  body { background: #fff; padding: 0; font-family: Arial, sans-serif; display: flex; }
+  .screen-wrap { max-width: 100%; width: 100%; border: 2px solid #000; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; flex: 1; }
+  .toolbar-right, .overlay, .toast, .header-controls, .sync-badge { display: none !important; }
+  .header { padding: 4px 10px; border-bottom: 2px solid #000; flex: 0 0 auto; }
+  .header-title h1 { font-size: 13px; font-weight: 700; }
+  .header-title .sub { font-size: 11px; font-weight: 600; color: #000; }
+  .toolbar { background: #fff; padding: 2px 10px; border-bottom: 1px solid #000; flex: 0 0 auto; }
+  .stats { font-size: 10px; color: #000; }
+  .legend { background: #fff; padding: 3px 10px; border-top: 1px solid #000; font-size: 9px; color: #000; flex: 0 0 auto; }
+  .grid {
+    gap: 2px;
+    padding: 3px;
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-template-rows: repeat(10, 1fr);
+    grid-auto-flow: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .cell { border: 1.5px solid #000 !important; border-radius: 3px; cursor: default; padding: 2px; gap: 1px; overflow: hidden; background: #fff !important; }
+  .cell-num { font-size: 11px !important; font-weight: 800 !important; color: #000 !important; font-family: Arial, sans-serif !important; line-height: 1; }
+  .cell-name { display: none !important; } /* Esconde nomes na impressão vazia se a flag estiver ativa */
+  .cell.blocked { background: #ddd !important; border-color: #000 !important; }
+  .dot { display: block !important; width: 5px !important; height: 5px !important; border-radius: 50% !important; background: #000 !important; border: none !important; }
+}
+
+/* Classe especial para quando queremos imprimir COM nomes */
+body.print-with-names .cell-name { display: -webkit-box !important; font-size: 8.5px !important; font-weight: 700 !important; color: #000 !important; }
+body.print-with-names .cell.cativo .cell-name { color: #cc0000 !important; }
+body.print-with-names .cell.reserved .cell-name { color: #1a4fa0 !important; }
+
+.map-overlay { 
+    display:none; 
+    position:fixed; 
+    inset:0; 
+    background:rgba(0,0,0,0.85); 
+    z-index:1000; 
+    align-items:center; 
+    justify-content:center; 
+    backdrop-filter: blur(5px);
+}
+.map-overlay.open { display:flex; }
+
+.map-wrap { 
+    background:#000; /* Fundo preto puro igual à imagem */
+    border-radius:14px; 
+    padding:30px; 
+    width: 95vw; 
+    height: 90vh;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #333;
+}
+
+.map-header { 
+    display:flex; 
+    justify-content:space-between; 
+    align-items:center; 
+    margin-bottom:20px; 
+    border-bottom: 1px solid #333;
+    padding-bottom: 15px;
+}
+
+.map-header h2 { color:#fff; font-size:24px; margin:0; }
+
+.map-close { 
+    background:#ff4444; 
+    border:none; 
+    color:#fff; 
+    border-radius:12px; 
+    padding:10px 25px; 
+    cursor:pointer; 
+    font-size:18px; 
+    font-weight:bold;
+}
+
+#map-svg {
+    width: 100%;
+    height: 100%;
+    flex-grow: 1; /* Faz o SVG esticar para ocupar o espaço disponível */
+}
+  
+</style>
+</head>
+<body>
+<div class="screen-wrap">
+
+  <div class="header">
+    <div class="header-title">
+      <h1>Reserva de Mesas</h1>
+      <div class="sub" id="sub">—</div>
+    </div>
+    <div class="header-controls">
+      <div class="fg">
+        <label>Data</label>
+        <input type="date" id="inp-data" onchange="onCtxChange()">
+      </div>
+      <div class="fg">
+        <label>Turno</label>
+        <div class="turno-toggle">
+          <div class="turno-btn active" id="btn-tarde" onclick="setTurno('tarde')">Tarde</div>
+          <div class="turno-btn" id="btn-noite" onclick="setTurno('noite')">Noite</div>
+        </div>
+      </div>
+      <div class="fg">
+        <label>Banda</label>
+        <input type="text" id="inp-banda" placeholder="Nome da banda" onchange="saveBanda()">
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="stats" id="stats">—</div>
+    <div class="toolbar-right">
+      <div class="sync-badge">
+        <div class="sync-dot" id="sync-dot"></div>
+        <span id="sync-lbl">Conectando...</span>
+      </div>
+      <button class="btn btn-dark" onclick="imprimirComNomes()">🖨️ Imprimir</button>
+      <button class="btn" onclick="imprimirVazio()">🖨️ Imprimir vazio</button>
+      <button class="btn" onclick="openMap()">🗺️ Ver mapa</button>
+      <button class="btn" onclick="openHistModal()">📋 Histórico</button>
+      <button class="btn" onclick="openCatMgr()">⭐ Cativos</button>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="legend">
+    <div class="leg"><div class="leg-box leg-free"></div>Livre</div>
+    <div class="leg"><div class="leg-box leg-res"></div>Reservado</div>
+    <div class="leg"><div class="leg-box leg-cat"></div>Cativo</div>
+    <div class="leg"><div class="leg-box leg-blk"></div>Indisponível</div>
+    <div class="leg-right">
+      <div class="leg-di"><div class="dots-row"><div class="dot" style="background:#aaa"></div><div class="dot" style="background:#aaa"></div></div>&nbsp;2 pessoas</div>
+      <div class="leg-di"><div class="dots-row"><div class="dot" style="background:#aaa"></div><div class="dot" style="background:#aaa"></div><div class="dot" style="background:#aaa"></div><div class="dot" style="background:#aaa"></div></div>&nbsp;4 pessoas</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="m-title">Mesa 01</h2>
+    <div class="modal-sub" id="m-sub"></div>
+    <div class="cativo-badge" id="m-cativo-badge" style="display:none">⭐ Cliente Cativo</div>
+    <div id="m-cativo-tel-section" style="display:none;margin-bottom:12px">
+      <label>Telefone do cativo</label>
+      <div style="display:flex;gap:6px">
+        <input type="text" id="m-cativo-tel-input" placeholder="Ex: (11) 99999-9999" style="flex:1;margin-bottom:0" onkeydown="if(event.key==='Enter') saveCativoTel()">
+        <button class="btn" onclick="saveCativoTel()" style="flex-shrink:0;padding:8px 11px;font-size:12px">Salvar</button>
+      </div>
+    </div>
+    <label>Capacidade</label>
+    <div class="cap-badge">
+      <div class="cdots" id="m-dots"></div>
+      <span id="m-cap"></span>
+    </div>
+    <label>Nome do responsável</label>
+    <input type="text" id="m-name" placeholder="Ex: João Silva" oninput="updateWaMsg()" onkeydown="if(event.key==='Enter') saveRes()">
+    <label>Observação (opcional)</label>
+    <input type="text" id="m-obs" placeholder="Ex: aniversário" onkeydown="if(event.key==='Enter') saveRes()">
+    <div class="modal-btns">
+      <button class="mbtn-ok" id="btn-reservar" onclick="saveRes()">Reservar</button>
+      <button id="btn-editar" onclick="unlockModal()" style="display:none">✏️ Editar</button>
+      <button class="mbtn-del" id="btn-del" onclick="delRes()" style="display:none">Cancelar reserva</button>
+      <button onclick="closeModal()">Fechar</button>
+    </div>
+    <div class="wa-preview" id="wa-preview"></div>
+    <button class="wa-copy-btn" id="wa-copy-btn" onclick="copyWaMsg()">📋 Copiar mensagem</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="overlay" id="pwd-overlay">
+  <div class="modal">
+    <h2>Confirmação necessária</h2>
+    <div class="modal-sub">Digite a senha para cancelar a reserva</div>
+    <label>Senha</label>
+    <input type="password" id="pwd-input" placeholder="••••" onkeydown="if(event.key==='Enter') confirmPwd()">
+    <div id="pwd-error" style="color:#c0392b;font-size:11px;margin:-8px 0 10px;display:none">Senha incorreta. Tente novamente.</div>
+    <div class="modal-btns">
+      <button class="mbtn-ok" onclick="confirmPwd()">Confirmar</button>
+      <button onclick="closePwdModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="hist-overlay">
+  <div class="modal" style="width:460px;max-width:95vw;max-height:80vh;display:flex;flex-direction:column">
+    <h2>Histórico de Reservas</h2>
+    <div class="modal-sub">Todas as reservas · mais recentes primeiro</div>
+    <div id="hist-content" style="flex:1;overflow-y:auto;margin-top:8px"></div>
+    <div class="modal-btns" style="margin-top:14px;flex-shrink:0">
+      <button onclick="closeHistModal()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="cat-mgr-overlay">
+  <div class="cat-mgr-modal">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">
+      <div>
+        <h2 style="font-size:15px;font-weight:600;margin-bottom:2px">⭐ Gerenciar Cativos</h2>
+        <div class="modal-sub">Clique em uma mesa para editar</div>
+      </div>
+      <div class="turno-toggle">
+        <div class="turno-btn" id="cat-btn-tarde" onclick="setCatTurno('tarde')">Tarde</div>
+        <div class="turno-btn" id="cat-btn-noite" onclick="setCatTurno('noite')">Noite</div>
+      </div>
+    </div>
+    <div class="cat-grid" id="cat-mgr-grid"></div>
+    <div class="modal-btns">
+      <button onclick="closeCatMgr()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="cat-edit-overlay" style="z-index:110">
+  <div class="modal">
+    <h2 id="cat-edit-title">Mesa 01</h2>
+    <div class="modal-sub">Defina ou remova o cliente cativo</div>
+    <label>Nome do cativo</label>
+    <input type="text" id="cat-edit-name" placeholder="Ex: João Silva" onkeydown="if(event.key==='Enter') saveCativo()">
+    <label>Telefone/WhatsApp (opcional)</label>
+    <input type="text" id="cat-edit-tel" placeholder="Ex: (11) 99999-9999" onkeydown="if(event.key==='Enter') saveCativo()">
+    <div class="modal-btns">
+      <button class="mbtn-ok" onclick="saveCativo()">Salvar</button>
+      <button class="mbtn-del" id="cat-edit-del" onclick="removeCativo()" style="display:none">Remover cativo</button>
+      <button onclick="closeCatEdit()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CAPS = {
+  '01':4,'02':2,'03':2,'04':2,'05':2,'06':2,'07':2,'08':2,'09':2,'10':2,
+  '11':2,'12':2,'13':2,'14':2,'15':2,'16':4,'17':2,'18':2,'19':4,'20':2,
+  '21':2,'22':2,'23':2,'24':2,'25':2,'26':2,'27':2,'28':2,'29':2,'30':2,
+  '31':4,'32':4,'33':4,'34':4,'35':4,'36':2,'37':2,'38':2,'39':2,'40':2,
+  '41':2,'42':2,'43':4,'44':4,'45':4,'46':4,'47':4,'48':4,'49':4,'50':4,
+  '51':4,'52':4,'53':4,'54':4,'55':4,'56':4,'57':4,'58':4,'59':4,'60':4,
+  '61':4,'62':4,'63':4,'64':0,'65':2,'66':2,'67':2,'68':4,'69':4,'70':4,
+  '71':2,'72':4,'73':4,'74':2,'75':2,'76':2,'77':2,'78':2,'79':2,'80':2,
+  '81':2,'82':4,'83':4,'84':4,'85':4,'86':4,'87':4,'88':2,'89':2,'90':2,
+  '91':2,'92':2,'93':4,'94':4,'95':4,'96':4,'97':2,'98':4,'99':4,'100':4
+};
+
+const BLOCKED = ['64', '26'];
+
+const CATIVOS = {
+  noite: {
+    '01':'Claudio','03':'Sueli','12':'Ana Fontoura','29':'Cida',
+    '31':'Eva','33':'Roseli','35':'Carmela','36':'Celina',
+    '39':'Orlando','43':'Lucio','44':'Sueli','48':'Paixão',
+    '49':'Marcela','50':'Marcela','51':'Marcela','52':'Raquel',
+    '55':'Neuci','56':'Renato','57':'Renato','58':'Renato',
+    '59':'Rose','60':'Zulmara','66':'Heitor','67':'Marlon',
+    '74':'Juvelino','78':'Edinett','99':'Sueli'
+  },
+  tarde: {
+    '01':'Domingos','02':'Lily','03':'José Antônio','05':'Zamora',
+    '06':'Osvaldo','07':'Áurea','12':'Venâncio','15':'Nivaldo',
+    '19':'Ileana','20':'Fichas','23':'Áurea','25':'Carlos',
+    '27':'Ângela','28':'Maria Emília','30':'Cirley',
+    '31':'Ana Maria','32':'Sônia','34':'Marcos','37':'Denise',
+    '40':'Lurdes','41':'Angelina','42':'Silvia','45':'José Luís','46':'Luiza',
+    '48':'Márcio','49':'Adele','50':'Eloy',
+    '53':'Elizabeth Grego','54':'Arlete','56':'Rosa','57':'Mara',
+    '58':'Madalena','59':'Marcos','60':'Yone','72':'Kátia/Murilo',
+    '73':'Roberto','74':'Clemia','75':'Salgueiro','77':'Mara',
+    '78':'Miguel','80':'Alice','81':'França','84':'Vilma',
+    '88':'Bel','98':'Alice'
+  }
+};
+
+let state = {}, selN = null, turno = 'tarde';
+
+// Cativos dinâmicos — inicializados com os valores fixos, sobrescritos pelo Firebase
+let _cativos = {
+  tarde: Object.assign({}, CATIVOS.tarde),
+  noite: Object.assign({}, CATIVOS.noite)
+};
+
+function catNome(v) { return v && typeof v === 'object' ? (v.nome || '') : (v || ''); }
+function catTel(v)  { return v && typeof v === 'object' ? (v.telefone || '') : ''; }
+
+function isSabado() {
+  const d = new Date(document.getElementById('inp-data').value + 'T12:00:00');
+  return d.getDay() === 6;
+}
+
+// Programação fixa de horários por dia da semana (getDay(): 0=domingo ... 6=sábado)
+const HORARIOS_POR_DIA = {
+  1: '20h às 1h30',  // segunda-feira
+  3: '21h às 2h',    // quarta-feira
+  4: '20h às 1h30',  // quinta-feira
+  5: '21h às 2h',    // sexta-feira
+  0: '18h às 23h'    // domingo
+};
+
+function getHorario(dataVal, turno) {
+  if (!dataVal) return '—';
+  const dia = new Date(dataVal + 'T12:00:00').getDay();
+  if (dia === 6) return turno === 'tarde' ? '15h às 20h' : '22h às 4h'; // sábado tarde/noite
+  return HORARIOS_POR_DIA[dia] || '—';
+}
+
+function getCativos() { return isSabado() ? (_cativos[turno] || {}) : {}; }
+function fbKey()  { return `reservas/${document.getElementById('inp-data').value||'sem-data'}/${turno}`; }
+function metaKey(){ return `meta/${document.getElementById('inp-data').value||'sem-data'}/${turno}`; }
+
+function setSync(s) {
+  document.getElementById('sync-dot').className = 'sync-dot ' + s;
+  document.getElementById('sync-lbl').textContent = ({ok:'Salvo', saving:'Salvando...', error:'Erro'})[s] || s;
+}
+
+function onCtxChange() {
+  updateSub();
+  state = {}; renderGrid(); setSync('saving');
+  const rRef = _db.ref(fbKey());
+  if (window._rRefObj) window._rRefObj.off();
+  window._rRefObj = rRef;
+  rRef.on('value', snap => { state = snap.val() || {}; renderGrid(); setSync('ok'); });
+
+  const mRef = _db.ref(metaKey());
+  if (window._mRefObj) window._mRefObj.off();
+  window._mRefObj = mRef;
+  mRef.on('value', snap => {
+    document.getElementById('inp-banda').value = snap.val()?.banda || '';
+    updateSub();
+  });
+}
+
+function setTurno(t) {
+  turno = t;
+  document.getElementById('btn-tarde').classList.toggle('active', t==='tarde');
+  document.getElementById('btn-noite').classList.toggle('active', t==='noite');
+  onCtxChange();
+}
+
+function saveBanda() {
+  updateSub();
+  _db.ref(metaKey()).set({ banda: document.getElementById('inp-banda').value });
+}
+
+function updateSub() {
+  const data = document.getElementById('inp-data').value;
+  const banda = document.getElementById('inp-banda').value;
+  let parts = [turno === 'tarde' ? 'Tarde' : 'Noite'];
+  if (data) parts.unshift(new Date(data + 'T12:00:00').toLocaleDateString('pt-BR'));
+  if (banda) parts.push('· ' + banda);
+  document.getElementById('sub').textContent = parts.join(' — ');
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid'); grid.innerHTML = '';
+  const cativos = getCativos();
+  for (let i = 1; i <= 100; i++) {
+    const n = String(i).padStart(2,'0'), cap = CAPS[n] || 2, res = state[n], cat = cativos[n], blk = BLOCKED.includes(n);
+    const cell = document.createElement('div');
+    cell.className = blk ? 'cell blocked' : (res && res.name !== '__livre__' ? 'cell reserved' : (cat ? 'cell cativo' : 'cell'));
+    if (!blk) cell.onclick = () => openModal(n);
+
+    const dots = document.createElement('div'); dots.className = 'dots-row';
+    for (let d = 0; d < cap; d++) { const dot = document.createElement('div'); dot.className = 'dot'; dots.appendChild(dot); }
+    cell.appendChild(dots);
+
+    const num = document.createElement('div'); num.className = 'cell-num'; num.textContent = n; cell.appendChild(num);
+
+    const name = (res?.name && res.name !== '__livre__') ? res.name : (cat && !res ? catNome(cat) : null);
+    if (name) { const nm = document.createElement('div'); nm.className = 'cell-name'; nm.textContent = name; cell.appendChild(nm); }
+    grid.appendChild(cell);
+  }
+  updateStats();
+}
+
+function updateStats() {
+  const cats = Object.keys(getCativos()).length, res = Object.keys(state).filter(k => state[k].name !== '__livre__').length;
+  document.getElementById('stats').innerHTML = `<b>${res}</b> reservadas &nbsp;·&nbsp; <b>${cats}</b> cativas &nbsp;·&nbsp; <b>${98-res}</b> livres`;
+}
+
+function openModal(n) {
+  selN = n;
+  const res = state[n], cat = getCativos()[n], cap = CAPS[n] || 2;
+  const resName = (res && res.name !== '__livre__') ? res.name : null;
+  const isLocked = !!(resName || cat);
+
+  document.getElementById('m-title').textContent = `Mesa ${n}`;
+  document.getElementById('m-sub').textContent = resName ? `Reservado: ${resName}` : (cat ? `Cativo: ${catNome(cat)}` : 'Livre');
+  document.getElementById('m-cativo-badge').style.display = cat ? 'inline-flex' : 'none';
+  document.getElementById('m-cativo-tel-section').style.display = cat ? 'block' : 'none';
+  document.getElementById('m-cativo-tel-input').value = catTel(cat);
+  document.getElementById('m-cap').textContent = `${cap} lugares`;
+  document.getElementById('m-name').value = resName || catNome(cat);
+  document.getElementById('m-obs').value = res?.obs || '';
+
+  document.getElementById('m-name').readOnly = isLocked;
+  document.getElementById('m-obs').readOnly = isLocked;
+  document.getElementById('btn-reservar').style.display = isLocked ? 'none' : '';
+  document.getElementById('btn-editar').style.display = isLocked ? '' : 'none';
+  document.getElementById('btn-del').style.display = isLocked ? 'block' : 'none';
+
+  document.getElementById('overlay').classList.add('open');
+  updateWaMsg();
+}
+
+function unlockModal() {
+  askPassword(() => {
+    document.getElementById('m-name').readOnly = false;
+    document.getElementById('m-obs').readOnly = false;
+    document.getElementById('btn-reservar').style.display = '';
+    document.getElementById('btn-editar').style.display = 'none';
+    document.getElementById('m-name').focus();
+  });
+}
+
+function closeModal() { document.getElementById('overlay').classList.remove('open'); }
+
+function buildWaMsg() {
+  const name = document.getElementById('m-name').value.trim();
+  if (!name || name === '__livre__' || !selN) return '';
+  const dataVal = document.getElementById('inp-data').value;
+  const dataFmt = dataVal
+    ? new Date(dataVal + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
+    : '—';
+  const horario = getHorario(dataVal, turno);
+  const banda = document.getElementById('inp-banda').value.trim() || '—';
+  return `Sua reserva está confirmada! ✨\n\n📋 Mesa: ${selN}\n👤 Nome: ${name}\n📅 Data: ${dataFmt}\n🕒 Horário: ${horario}\n🎶 Banda: ${banda}\n\n📍 Zais — Rua Domingos de Moraes, 1630\nVila Mariana, São Paulo\nValet na porta\n\nTe esperamos na pista! 🕺💃`;
+}
+
+function updateWaMsg() {
+  const msg = buildWaMsg();
+  const preview = document.getElementById('wa-preview');
+  const btn = document.getElementById('wa-copy-btn');
+  if (msg) {
+    preview.textContent = msg;
+    preview.classList.add('visible');
+    btn.style.display = 'block';
+  } else {
+    preview.classList.remove('visible');
+    btn.style.display = 'none';
+  }
+}
+
+function copyWaMsg() {
+  const msg = buildWaMsg();
+  if (!msg) return;
+  navigator.clipboard.writeText(msg).then(() => showToast('Mensagem copiada! 📋'));
+}
+
+async function saveRes() {
+  const name = document.getElementById('m-name').value.trim();
+  if (!name) return;
+  // Escreve APENAS em "reservas/DATA/TURNO/MESA" — nunca toca em "cativos/"
+  await _db.ref(`${fbKey()}/${selN}`).set({ name, obs: document.getElementById('m-obs').value, cap: CAPS[selN], timestamp: new Date().toISOString() });
+  closeModal();
+}
+
+let _pendingAction = null;
+
+function askPassword(cb) {
+  _pendingAction = cb;
+  document.getElementById('pwd-input').value = '';
+  document.getElementById('pwd-error').style.display = 'none';
+  document.getElementById('pwd-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('pwd-input').focus(), 80);
+}
+
+function closePwdModal() {
+  document.getElementById('pwd-overlay').classList.remove('open');
+  _pendingAction = null;
+}
+
+function confirmPwd() {
+  if (document.getElementById('pwd-input').value === '6767') {
+    const action = _pendingAction;
+    closePwdModal();
+    if (action) action();
+  } else {
+    document.getElementById('pwd-error').style.display = 'block';
+    document.getElementById('pwd-input').value = '';
+    document.getElementById('pwd-input').focus();
+  }
+}
+
+async function delRes() {
+  askPassword(async () => {
+    await _db.ref(`${fbKey()}/${selN}`).set({ name: '__livre__', obs: '', cap: CAPS[selN] });
+    closeModal();
+  });
+}
+
+async function openHistModal() {
+  const content = document.getElementById('hist-content');
+  content.innerHTML = '<div style="color:#aaa;font-size:13px;text-align:center;padding:20px">Carregando...</div>';
+  document.getElementById('hist-overlay').classList.add('open');
+
+  const snap = await _db.ref('reservas').once('value');
+  const data = snap.val() || {};
+
+  // Achata todas as reservas em uma lista plana, filtrando cativos e __livre__
+  const todas = [];
+  for (const [eventDate, turnos] of Object.entries(data)) {
+    if (eventDate === 'sem-data' || !turnos || typeof turnos !== 'object') continue;
+    const eventDateObj = new Date(eventDate + 'T12:00:00');
+    const isSat = eventDateObj.getDay() === 6;
+    for (const [turnoKey, turnoData] of Object.entries(turnos)) {
+      if (!turnoData || typeof turnoData !== 'object') continue;
+      const cativosDoTurno = isSat ? (CATIVOS[turnoKey] || {}) : {};
+      for (const [mesa, res] of Object.entries(turnoData)) {
+        if (!res.name || res.name === '__livre__') continue;
+        if (res.name === cativosDoTurno[mesa]) continue;
+        todas.push({ mesa, res, turnoKey, eventDate });
+      }
+    }
+  }
+
+  if (todas.length === 0) {
+    content.innerHTML = '<div style="color:#aaa;font-size:13px;text-align:center;padding:20px">Nenhuma reserva encontrada</div>';
+    return;
+  }
+
+  // Agrupa pela DATA DE CRIAÇÃO (timestamp), reservas antigas ficam em grupo separado
+  const grupos = {};
+  const semTimestamp = [];
+  for (const item of todas) {
+    if (item.res.timestamp) {
+      const dia = item.res.timestamp.slice(0, 10); // YYYY-MM-DD
+      if (!grupos[dia]) grupos[dia] = [];
+      grupos[dia].push(item);
+    } else {
+      semTimestamp.push(item);
+    }
+  }
+
+  // Ordena grupos por data de criação (mais recente primeiro)
+  const diasOrdenados = Object.keys(grupos).sort((a, b) => b.localeCompare(a));
+
+  let html = '';
+  for (const dia of diasOrdenados) {
+    const dateObj = new Date(dia + 'T12:00:00');
+    const dateStr = dateObj.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+    // Ordena itens do grupo por horário crescente
+    const itens = grupos[dia].sort((a, b) => a.res.timestamp.localeCompare(b.res.timestamp));
+
+    html += `<div style="margin-bottom:16px;border-bottom:1px solid #f0ede8;padding-bottom:12px">`;
+    html += `<div style="font-size:12px;font-weight:600;margin-bottom:8px;padding:4px 8px;background:#f5f3ee;border-radius:6px">${dateStr}</div>`;
+    for (const { mesa, res, turnoKey, eventDate } of itens) {
+      const hora = new Date(res.timestamp).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const evStr = new Date(eventDate + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      html += `<div style="display:flex;gap:8px;align-items:baseline;margin-bottom:4px;font-size:12px">`;
+      html += `<span style="color:#aaa;font-family:'DM Mono',monospace;min-width:30px">M${mesa}</span>`;
+      html += `<span style="font-weight:500">${res.name}</span>`;
+      html += `<span style="color:#bbb;font-size:10px">${turnoKey === 'tarde' ? 'tarde' : 'noite'} ${evStr}</span>`;
+      if (res.obs) html += `<span style="color:#aaa;font-size:11px">· ${res.obs}</span>`;
+      html += `<span style="color:#ccc;font-size:10px;margin-left:auto">${hora}</span>`;
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // Reservas antigas sem timestamp — agrupadas por data do evento
+  if (semTimestamp.length > 0) {
+    html += `<div style="margin-bottom:16px">`;
+    html += `<div style="font-size:12px;font-weight:600;margin-bottom:10px;padding:4px 8px;background:#f5f3ee;border-radius:6px;color:#aaa">Reservas antigas</div>`;
+
+    const antigasGrupos = {};
+    for (const item of semTimestamp) {
+      if (!antigasGrupos[item.eventDate]) antigasGrupos[item.eventDate] = [];
+      antigasGrupos[item.eventDate].push(item);
+    }
+    const antigasDatas = Object.keys(antigasGrupos).sort((a, b) => b.localeCompare(a));
+
+    for (const evDate of antigasDatas) {
+      const evDateStr = new Date(evDate + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+      html += `<div style="font-size:11px;font-weight:600;color:#bbb;margin:10px 0 5px;padding-left:2px">${evDateStr}</div>`;
+      for (const { mesa, res, turnoKey } of antigasGrupos[evDate]) {
+        html += `<div style="display:flex;gap:8px;align-items:baseline;margin-bottom:4px;font-size:12px">`;
+        html += `<span style="color:#aaa;font-family:'DM Mono',monospace;min-width:30px">M${mesa}</span>`;
+        html += `<span style="font-weight:500">${res.name}</span>`;
+        html += `<span style="color:#bbb;font-size:10px">${turnoKey === 'tarde' ? 'tarde' : 'noite'}</span>`;
+        if (res.obs) html += `<span style="color:#aaa;font-size:11px">· ${res.obs}</span>`;
+        html += `</div>`;
+      }
+    }
+    html += `</div>`;
+  }
+
+  content.innerHTML = html || '<div style="color:#aaa;font-size:13px;text-align:center;padding:20px">Nenhuma reserva encontrada</div>';
+}
+
+function closeHistModal() {
+  document.getElementById('hist-overlay').classList.remove('open');
+}
+
+function showToast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 2000); }
+
+// ── GERENCIADOR DE CATIVOS ──────────────────────────────────────────────────
+
+// Restaura os cativos padrão do código no Firebase (ambos os turnos).
+// Pode ser chamada manualmente ou automaticamente quando Firebase está vazio.
+async function resetarCativos() {
+  console.log('[Cativos] Restaurando cativos padrão no Firebase...');
+  await Promise.all([
+    _db.ref('cativos/tarde').set(CATIVOS.tarde),
+    _db.ref('cativos/noite').set(CATIVOS.noite)
+  ]);
+  console.log('[Cativos] Cativos padrão restaurados com sucesso.');
+}
+
+function initCativosListener() {
+  // IMPORTANTE: este listener só escuta "cativos/" e NUNCA toca em "reservas/".
+  for (const t of ['tarde', 'noite']) {
+    _db.ref(`cativos/${t}`).on('value', snap => {
+      const fbData = snap.val() || {};
+      // Sempre começa com os cativos fixos do código como base.
+      // Firebase sobrescreve/adiciona entradas (Firebase vence conflitos).
+      // Valor vazio ("") no Firebase significa "removido pelo admin".
+      const merged = Object.assign({}, CATIVOS[t]);
+      for (const [mesa, val] of Object.entries(fbData)) {
+        if (val) {
+          merged[mesa] = val;
+        } else {
+          delete merged[mesa];
+        }
+      }
+      _cativos[t] = merged;
+      console.log(`[Cativos] ${t}: ${Object.keys(merged).length} cativos (base fixa + ${Object.keys(fbData).length} entradas do Firebase)`);
+      renderGrid();
+      if (document.getElementById('cat-mgr-overlay').classList.contains('open')) {
+        renderCatGrid();
+      }
+    });
+  }
+}
+
+let catTurno = 'tarde', selCatN = null;
+
+function openCatMgr() {
+  askPassword(() => {
+    catTurno = turno;
+    document.getElementById('cat-btn-tarde').classList.toggle('active', catTurno === 'tarde');
+    document.getElementById('cat-btn-noite').classList.toggle('active', catTurno === 'noite');
+    renderCatGrid();
+    document.getElementById('cat-mgr-overlay').classList.add('open');
+  });
+}
+
+function closeCatMgr() {
+  document.getElementById('cat-mgr-overlay').classList.remove('open');
+}
+
+function setCatTurno(t) {
+  catTurno = t;
+  document.getElementById('cat-btn-tarde').classList.toggle('active', t === 'tarde');
+  document.getElementById('cat-btn-noite').classList.toggle('active', t === 'noite');
+  renderCatGrid();
+}
+
+function renderCatGrid() {
+  const grid = document.getElementById('cat-mgr-grid');
+  grid.innerHTML = '';
+  const cats = _cativos[catTurno] || {};
+  for (let i = 1; i <= 100; i++) {
+    const n = String(i).padStart(2, '0');
+    const cell = document.createElement('div');
+    if (n === '64') {
+      cell.className = 'cat-cell blocked';
+      const num = document.createElement('div');
+      num.className = 'cat-cell-num'; num.textContent = n;
+      cell.appendChild(num);
+    } else {
+      const val = cats[n];
+      const name = catNome(val);
+      const tel = catTel(val);
+      cell.className = name ? 'cat-cell has-cativo' : 'cat-cell';
+      cell.onclick = () => openCatEdit(n);
+      const num = document.createElement('div');
+      num.className = 'cat-cell-num'; num.textContent = n;
+      cell.appendChild(num);
+      if (name) {
+        const nm = document.createElement('div');
+        nm.className = 'cat-cell-name'; nm.textContent = name;
+        cell.appendChild(nm);
+        if (tel) {
+          const ph = document.createElement('div');
+          ph.className = 'cat-cell-tel'; ph.textContent = tel;
+          cell.appendChild(ph);
+        }
+      }
+    }
+    grid.appendChild(cell);
+  }
+}
+
+function openCatEdit(n) {
+  selCatN = n;
+  const val = (_cativos[catTurno] || {})[n] || '';
+  const name = catNome(val);
+  const tel = catTel(val);
+  document.getElementById('cat-edit-title').textContent = `Mesa ${n} — ${catTurno === 'tarde' ? 'Tarde' : 'Noite'}`;
+  document.getElementById('cat-edit-name').value = name;
+  document.getElementById('cat-edit-tel').value = tel;
+  document.getElementById('cat-edit-del').style.display = name ? 'block' : 'none';
+  document.getElementById('cat-edit-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('cat-edit-name').focus(), 80);
+}
+
+function closeCatEdit() {
+  document.getElementById('cat-edit-overlay').classList.remove('open');
+}
+
+async function saveCativo() {
+  const name = document.getElementById('cat-edit-name').value.trim();
+  if (!name) return;
+  const tel = document.getElementById('cat-edit-tel').value.trim();
+  const val = tel ? { nome: name, telefone: tel } : name;
+  await _db.ref(`cativos/${catTurno}/${selCatN}`).set(val);
+  closeCatEdit();
+}
+
+async function removeCativo() {
+  // Armazena string vazia para sinalizar remoção explícita pelo admin.
+  // .remove() apagaria o nó completamente, impedindo distinguir "nunca definido" de "removido".
+  await _db.ref(`cativos/${catTurno}/${selCatN}`).set('');
+  closeCatEdit();
+}
+
+async function saveCativoTel() {
+  const cat = getCativos()[selN];
+  const name = catNome(cat);
+  if (!name) return;
+  const tel = document.getElementById('m-cativo-tel-input').value.trim();
+  const val = tel ? { nome: name, telefone: tel } : name;
+  await _db.ref(`cativos/${turno}/${selN}`).set(val);
+  showToast('Telefone salvo! 📱');
+}
+
+// FUNÇÕES DE IMPRESSÃO CORRIGIDAS
+function imprimirComNomes() {
+  document.body.classList.add('print-with-names');
+  window.print();
+  document.body.classList.remove('print-with-names');
+}
+
+function imprimirVazio() {
+  document.body.classList.remove('print-with-names');
+  window.print();
+}
+
+document.getElementById('inp-data').value = new Date().toISOString().slice(0,10);
+onCtxChange();
+initCativosListener();
+
+const MAP_POS = {
+  // Bloco Superior
+  '01':[720,40],'02':[670,40],'03':[620,40],'04':[570,40],'05':[520,40],'06':[470,40],
+  '07':[420,40],'08':[370,40],'09':[320,40],'10':[270,40],'11':[220,40],'12':[170,40],'13':[120,40],
+  '14':[50,110],'15':[50,170],'16':[40,240],'17':[40,340],'18':[100,340],'19':[110,240],'20':[140,180],
+  '21':[260,120],'22':[310,120],'32':[240,180],'31':[290,180],'30':[340,180],
+  '23':[490,120],'24':[540,120],'25':[590,120],'29':[490,180],'28':[540,180],'27':[590,180],
+  '33':[250,270],'34':[300,270],'35':[350,270],'36':[430,300],
+  '37':[480,280],'38':[530,280],'39':[580,280],'40':[630,280],'41':[680,280],'42':[730,280],
+  '52':[250,360],'51':[300,360],'50':[350,360],'49':[450,380],'48':[500,360],'47':[550,360],'46':[600,360],
+  '45':[650,360],'44':[700,360],'43':[750,360],
+
+  // Bloco Inferior (Com mais espaço entre as mesas 80, 81 e as outras)
+  '93':[50,540],'85':[130,540],'84':[210,540],
+  '94':[50,610],'86':[130,610],'83':[210,610],
+  '95':[50,680],'87':[130,680],'82':[210,680],
+  '97':[50,780],'89':[130,780],'88':[210,780],
+  '53':[290,540],'54':[360,540],'55':[430,540],
+  '71':[290,610],'70':[360,610],'69':[430,610],
+  '72':[290,680],'73':[360,680],
+  '81':[290,780],'80':[360,780], 
+  '79':[430,780],'78':[500,780],'77':[570,780],'76':[640,780],'75':[710,780],'74':[780,780],
+  '56':[480,560],'57':[550,580],'58':[620,580],'59':[690,580],'60':[760,580],
+  '68':[460,640],'67':[550,640],'66':[620,640],'65':[690,640],
+  '98':[780,680],'99':[850,680],'100':[920,680],
+  '63':[780,750],'62':[850,750],'61':[920,750]
+};
+
+function renderMap() {
+  const svg = document.getElementById('map-svg');
+  if (!svg) return;
+  svg.innerHTML = '';
+  const cativos = typeof getCativos === 'function' ? getCativos() : {};
+
+  const CORES = { MOLDURA: '#c2a67a', RESERVADO: '#4a90e2', CATIVO: '#e74c3c', TEXTO_NOME: '#ffffff' };
+
+  // Labels de Ambiente
+  const addTexto = (x, y, txt) => {
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x', x); t.setAttribute('y', y);
+    t.setAttribute('fill', '#666'); t.setAttribute('font-size', '20');
+    t.setAttribute('font-weight', 'bold'); t.textContent = txt;
+    svg.appendChild(t);
+  };
+  addTexto(60, 480, 'ENTRADA');
+  addTexto(550, 480, 'PISTA');
+
+  // Loop das Mesas
+  for (const [n, [x, y]] of Object.entries(MAP_POS)) {
+    const res = state[n];
+    const cat = cativos[n];
+    const isLivre = !res || res.name === '__livre__';
+    let cor = CORES.MOLDURA;
+    if (!isLivre) cor = CORES.RESERVADO;
+    else if (cat) cor = CORES.CATIVO;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.style.cursor = 'pointer';
+    g.onclick = () => { document.getElementById('map-overlay').classList.remove('open'); openModal(n); };
+
+    // Cadeiras (Traços)
+    const t1 = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    t1.setAttribute('x', x+5); t1.setAttribute('y', y-8); t1.setAttribute('width', 30); t1.setAttribute('height', 4); t1.setAttribute('fill', cor);
+    g.appendChild(t1);
+    const t2 = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    t2.setAttribute('x', x+5); t2.setAttribute('y', y+44); t2.setAttribute('width', 30); t2.setAttribute('height', 4); t2.setAttribute('fill', cor);
+    g.appendChild(t2);
+
+    // Quadrado da Mesa
+    const r = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 40); r.setAttribute('height', 40);
+    r.setAttribute('fill', 'none'); r.setAttribute('stroke', cor); r.setAttribute('stroke-width', 2);
+    g.appendChild(r);
+
+    // Número
+    const num = document.createElementNS('http://www.w3.org/2000/svg','text');
+    num.setAttribute('x', x+20); num.setAttribute('y', y+26); num.setAttribute('text-anchor','middle');
+    num.setAttribute('fill', cor); num.setAttribute('font-size', '16'); num.setAttribute('font-weight','bold');
+    num.textContent = n; g.appendChild(num);
+
+    // Nome
+    const nome = (!isLivre) ? res.name : (cat ? catNome(cat) : null);
+    if (nome) {
+      const nt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      nt.setAttribute('x', x+20); nt.setAttribute('y', y+62); nt.setAttribute('text-anchor','middle');
+      nt.setAttribute('fill', '#fff'); nt.setAttribute('font-size', '8');
+      nt.textContent = nome.substring(0, 10).toUpperCase(); g.appendChild(nt);
+    }
+    svg.appendChild(g);
+  }
+}
+
+function openMap() {
+  renderMap();
+  const overlay = document.getElementById('map-overlay');
+  if (overlay) overlay.classList.add('open');
+}
+  
+</script>
+
+  <div class="map-overlay" id="map-overlay">
+  <div class="map-wrap">
+    <div class="map-header">
+      <h2>🗺️ Mapa de Mesas</h2>
+      <button class="map-close" onclick="document.getElementById('map-overlay').classList.remove('open')">Fechar</button>
+    </div>
+    <svg id="map-svg" viewBox="0 0 1000 850" preserveAspectRatio="xMidYMid meet" font-family="Arial,sans-serif"></svg>
+  </div>
+</div>
+  
+</body>
+</html>
